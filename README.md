@@ -104,6 +104,20 @@ python server.py
 
 这是一个课程设计项目：JSON 文件存储、Token 无有效期、密码明文保存，适合本地演示和学习，不适合直接用于生产环境。
 
+## 常见问题
+
+**提示 `Could not open requirements file`**
+当前目录不对，先 `cd` 到项目目录再执行 `pip install`。
+
+**提示 `AttributeError: 'FieldInfo' object has no attribute 'in_'`**
+`fastapi` 版本太旧（0.100 与新版 `pydantic` 不兼容），执行 `python -m pip install -U -r requirements.txt` 升级。
+
+**客户端提示“连接服务端失败”**
+先启动服务端并保持窗口运行；端口被占用时先关掉旧的服务端进程。
+
+**PyCharm 里 import 有波浪线**
+解释器没选对。`File → Settings → Project → Python Interpreter` 选择项目里的 `.venv`，然后等待重建索引。
+
 ## License
 
 [MIT](LICENSE)
