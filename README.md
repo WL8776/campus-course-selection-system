@@ -1,2 +1,109 @@
-# campus-course-selection-system
-一个基于FastAPI与命令行交互的校园选课管理系统
+# 校园选课管理系统
+
+一个基于 **FastAPI** 与 **命令行** 的校园选课系统。命令行客户端通过 HTTP 调用服务端接口，服务端把用户、课程和选课记录保存为本地 JSON 文件，重启后数据不丢失。
+
+## 功能
+
+- 登录、退出登录，Token 鉴权，管理员与学生权限隔离
+- 管理员：创建学生、查看学生、启用/停用学生、创建课程、修改课程、删除课程、查看课程选课名单
+- 学生：查看全部课程、按编号/名称/教师搜索、查看课程详情与剩余名额、选课、退选、查看已选课程
+- 业务规则全部在服务端校验：重复选课、课程已关闭、名额已满、账号被停用、越权操作、编号重复等
+- 接口文档：<http://127.0.0.1:8000/docs>，登录后点右上角 **Authorize** 填入 token 即可调试受保护接口
+
+## 目录结构
+
+```
+server.py        FastAPI 服务端：路由、校验、鉴权、业务规则
+client.py        命令行客户端：菜单、HTTP 调用、结果打印
+storage.py       JSON 存储：初始化、读取、原子写入
+test_api.py      42 项端到端测试（真实 HTTP 请求）
+data/            运行时生成的数据文件
+requirements.txt 依赖
+启动服务端.bat     Windows 下双击启动
+启动客户端.bat     Windows 下双击启动
+运行测试.bat       Windows 下双击运行测试
+```
+
+## 快速开始
+
+需要 Python 3.9 及以上版本。
+
+```bash
+git clone https://github.com/WL8776/campus-course-selection-system.git
+cd campus-course-selection-system
+python -m pip install -r requirements.txt
+```
+
+打开两个终端，先启动服务端：
+
+```bash
+python server.py
+```
+
+再启动客户端：
+
+```bash
+python client.py
+```
+
+Windows 也可以直接双击 `启动服务端.bat` 和 `启动客户端.bat`。
+
+初始管理员账号：`admin` / `admin123`。学生账号由管理员在菜单里创建。
+
+## 接口
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| POST | `/auth/login` | 公开 | 登录，返回 Token |
+| POST | `/auth/logout` | 已登录 | 注销当前 Token |
+| POST | `/admin/students` | 管理员 | 创建学生 |
+| GET | `/admin/students` | 管理员 | 学生列表 |
+| PATCH | `/admin/students/{id}/active` | 管理员 | 启用/停用学生 |
+| DELETE | `/admin/students/{id}` | 管理员 | 删除无选课记录的学生 |
+| POST | `/admin/courses` | 管理员 | 创建课程 |
+| PUT | `/admin/courses/{id}` | 管理员 | 修改课程 |
+| DELETE | `/admin/courses/{id}` | 管理员 | 删除无选课记录的课程 |
+| GET | `/admin/courses/{id}/students` | 管理员 | 课程选课名单 |
+| GET | `/courses?keyword=` | 公开 | 课程列表与搜索 |
+| GET | `/courses/{id}` | 公开 | 课程详情与剩余名额 |
+| POST | `/courses/{id}/enroll` | 学生 | 选课 |
+| DELETE | `/courses/{id}/enroll` | 学生 | 退选 |
+| GET | `/me/courses` | 学生 | 我的已选课程 |
+
+完整定义见 `/docs`。
+
+## 测试
+
+先启动服务端，再运行：
+
+```bash
+python test_api.py
+```
+
+42 项检查覆盖登录、权限、重复选课、满员、退选恢复名额、停用账号、删除保护、搜索等场景。脚本会自动清理测试数据，可以重复运行。
+
+## 数据存储
+
+首次启动时自动生成：
+
+```
+data/users.json         用户（含初始管理员）
+data/courses.json       课程
+data/enrollments.json   选课记录
+data/tokens.json        登录 Token
+```
+
+删除这些文件后重新启动服务端即可恢复初始状态。也可以通过环境变量 `DATA_DIR` 指定其他目录：
+
+```powershell
+$env:DATA_DIR = "D:\course-data"
+python server.py
+```
+
+## 说明
+
+这是一个课程设计项目：JSON 文件存储、Token 无有效期、密码明文保存，适合本地演示和学习，不适合直接用于生产环境。
+
+## License
+
+[MIT](LICENSE)

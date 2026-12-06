@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# project specific
+.venv/
+.idea/
+.ruff_cache/
+data/*.json
+!data/.gitkeep

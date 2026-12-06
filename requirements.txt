@@ -1,0 +1,5 @@
+# Python 3.9 及以上版本
+# fastapi 必须 0.115 以上：0.100 与新版 pydantic 2.x 不兼容
+fastapi>=0.115.0
+uvicorn>=0.30.0
+requests>=2.31.0

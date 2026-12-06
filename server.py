@@ -1,0 +1,307 @@
+"""校园选课系统 FastAPI 服务端。运行：python server.py"""
+
+import secrets
+from contextlib import asynccontextmanager
+from typing import Annotated, Literal, NoReturn, Optional
+
+import uvicorn
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field
+
+import storage
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """服务启动时准备数据文件（新写法，替代已弃用的 on_event）。"""
+    storage.initialize()
+    yield
+
+
+app = FastAPI(
+    title="校园选课管理系统",
+    description="使用 JSON 本地文件保存数据的入门项目 API",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+# 用 Literal 限定取值范围，非法状态会由 Pydantic 自动返回 422
+CourseStatus = Literal["开放选课", "关闭选课"]
+
+
+class LoginInput(BaseModel):
+    username: str = Field(min_length=1, max_length=40)
+    password: str = Field(min_length=1, max_length=100)
+
+
+class StudentInput(BaseModel):
+    username: str = Field(min_length=1, max_length=40)
+    password: str = Field(min_length=4, max_length=100)
+
+
+class CourseInput(BaseModel):
+    course_id: str = Field(min_length=1, max_length=30)
+    name: str = Field(min_length=1, max_length=100)
+    teacher: str = Field(min_length=1, max_length=60)
+    credits: float = Field(gt=0, le=30)
+    capacity: int = Field(gt=0, le=10000)
+    status: CourseStatus = "开放选课"
+
+
+class CourseUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    teacher: str = Field(min_length=1, max_length=60)
+    credits: float = Field(gt=0, le=30)
+    capacity: int = Field(gt=0, le=10000)
+    status: CourseStatus
+
+
+def fail(code: int, message: str) -> NoReturn:
+    """抛出带中文提示的 HTTP 错误。"""
+    raise HTTPException(status_code=code, detail=message)
+
+
+# HTTPBearer 会让 /docs 出现 Authorize 按钮，调试时不用手写请求头
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def auth_token(
+    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(bearer_scheme)],
+) -> str:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        fail(401, "请先登录并在请求头中提供 Bearer Token")
+    return credentials.credentials
+
+
+def current_user(token: Annotated[str, Depends(auth_token)]) -> dict:
+    token_row = next((t for t in storage.load("tokens") if t["token"] == token), None)
+    if not token_row:
+        fail(401, "登录凭证无效或已失效")
+    user = next((u for u in storage.load("users") if u["id"] == token_row["user_id"]), None)
+    if not user or (user["role"] == "student" and not user.get("active", True)):
+        fail(401, "账号不存在或已停用，请重新登录")
+    return user
+
+
+def admin_only(user: Annotated[dict, Depends(current_user)]) -> dict:
+    if user["role"] != "admin":
+        fail(403, "只有管理员可以执行此操作")
+    return user
+
+
+def student_only(user: Annotated[dict, Depends(current_user)]) -> dict:
+    if user["role"] != "student":
+        fail(403, "该功能仅限学生账号使用，管理员不能代替学生选课")
+    return user
+
+
+AdminDep = Annotated[dict, Depends(admin_only)]
+StudentDep = Annotated[dict, Depends(student_only)]
+
+# 不同功能使用不同路由：登录、管理员、课程查询、选课、个人课程
+auth_router = APIRouter(prefix="/auth", tags=["登录"])
+admin_router = APIRouter(prefix="/admin", tags=["管理员"], dependencies=[Depends(admin_only)])
+course_router = APIRouter(prefix="/courses", tags=["课程查询"])
+enroll_router = APIRouter(prefix="/courses", tags=["选课"])
+me_router = APIRouter(prefix="/me", tags=["我的"])
+
+
+def course_view(course: dict, enrollments: list) -> dict:
+    selected = sum(1 for e in enrollments if e["course_id"] == course["course_id"])
+    return {**course, "selected": selected, "remaining": max(0, course["capacity"] - selected)}
+
+
+@app.get("/", tags=["首页"])
+def home() -> dict:
+    return {"message": "校园选课管理系统 API", "docs": "/docs"}
+
+
+@auth_router.post("/login")
+def login(data: LoginInput) -> dict:
+    users = storage.load("users")
+    user = next((u for u in users if u["username"] == data.username and u["password"] == data.password), None)
+    if not user:
+        fail(401, "用户名或密码错误")
+    if user["role"] == "student" and not user.get("active", True):
+        fail(403, "该学生账号已停用")
+    token = secrets.token_urlsafe(24)
+    tokens = [t for t in storage.load("tokens") if t["user_id"] != user["id"]]
+    tokens.append({"token": token, "user_id": user["id"]})
+    storage.save("tokens", tokens)
+    return {"token": token, "role": user["role"], "username": user["username"]}
+
+
+@auth_router.post("/logout", dependencies=[Depends(current_user)])
+def logout(token: Annotated[str, Depends(auth_token)]) -> dict:
+    storage.save("tokens", [t for t in storage.load("tokens") if t["token"] != token])
+    return {"message": "已退出登录"}
+
+
+# ---------------- 管理员：学生管理 ----------------
+@admin_router.post("/students", status_code=status.HTTP_201_CREATED)
+def create_student(data: StudentInput) -> dict:
+    users = storage.load("users")
+    if any(u["username"] == data.username for u in users):
+        fail(409, "学号/用户名已存在")
+    user = {
+        "id": data.username,
+        "username": data.username,
+        "password": data.password,
+        "role": "student",
+        "active": True,
+    }
+    users.append(user)
+    storage.save("users", users)
+    return {"id": user["id"], "username": user["username"], "active": True}
+
+
+@admin_router.get("/students")
+def list_students() -> list:
+    students = (u for u in storage.load("users") if u["role"] == "student")
+    return [{"id": u["id"], "username": u["username"], "active": u.get("active", True)} for u in students]
+
+
+@admin_router.patch("/students/{student_id}/active")
+def set_student_active(student_id: str, active: Annotated[bool, Query()]) -> dict:
+    users = storage.load("users")
+    student = next((u for u in users if u["id"] == student_id and u["role"] == "student"), None)
+    if not student:
+        fail(404, "学生不存在")
+    student["active"] = active
+    storage.save("users", users)
+    if not active:
+        storage.save("tokens", [t for t in storage.load("tokens") if t["user_id"] != student_id])
+    return {"message": "已启用" if active else "已停用", "student_id": student_id, "active": active}
+
+
+@admin_router.delete("/students/{student_id}")
+def delete_student(student_id: str) -> dict:
+    users = storage.load("users")
+    if not any(u["id"] == student_id and u["role"] == "student" for u in users):
+        fail(404, "学生不存在")
+    count = sum(1 for e in storage.load("enrollments") if e["student_id"] == student_id)
+    if count:
+        fail(409, f"该学生还有{count}条选课记录，不能直接删除，请先停用账号")
+    storage.save("users", [u for u in users if u["id"] != student_id])
+    storage.save("tokens", [t for t in storage.load("tokens") if t["user_id"] != student_id])
+    return {"message": "学生已删除"}
+
+
+# ---------------- 管理员 + 公开：课程 ----------------
+@admin_router.post("/courses", status_code=status.HTTP_201_CREATED)
+def create_course(data: CourseInput) -> dict:
+    courses = storage.load("courses")
+    if any(c["course_id"] == data.course_id for c in courses):
+        fail(409, "课程编号不能重复")
+    course = data.model_dump()
+    courses.append(course)
+    storage.save("courses", courses)
+    return course
+
+
+@admin_router.put("/courses/{course_id}")
+def update_course(course_id: str, data: CourseUpdate) -> dict:
+    courses = storage.load("courses")
+    course = next((c for c in courses if c["course_id"] == course_id), None)
+    if not course:
+        fail(404, "课程不存在")
+    selected = sum(1 for e in storage.load("enrollments") if e["course_id"] == course_id)
+    if data.capacity < selected:
+        fail(409, f"课程容量不能小于已选人数（{selected}人）")
+    course.update(data.model_dump())
+    storage.save("courses", courses)
+    return course_view(course, storage.load("enrollments"))
+
+
+@admin_router.delete("/courses/{course_id}")
+def delete_course(course_id: str) -> dict:
+    courses = storage.load("courses")
+    if not any(c["course_id"] == course_id for c in courses):
+        fail(404, "课程不存在")
+    count = sum(1 for e in storage.load("enrollments") if e["course_id"] == course_id)
+    if count:
+        fail(409, f"该课程还有{count}条选课记录，请先通知学生退选后再删除")
+    storage.save("courses", [c for c in courses if c["course_id"] != course_id])
+    return {"message": "课程已删除"}
+
+
+@admin_router.get("/courses/{course_id}/students")
+def course_students(course_id: str) -> list:
+    if not any(c["course_id"] == course_id for c in storage.load("courses")):
+        fail(404, "课程不存在")
+    users = {u["id"]: u["username"] for u in storage.load("users")}
+    return [
+        {"student_id": e["student_id"], "username": users.get(e["student_id"], e["student_id"])}
+        for e in storage.load("enrollments")
+        if e["course_id"] == course_id
+    ]
+
+
+@course_router.get("")
+def list_courses(keyword: Annotated[Optional[str], Query()] = None) -> list:
+    courses = storage.load("courses")
+    if keyword:
+        key = keyword.casefold()
+        courses = [
+            c
+            for c in courses
+            if key in c["course_id"].casefold() or key in c["name"].casefold() or key in c["teacher"].casefold()
+        ]
+    enrollments = storage.load("enrollments")
+    return [course_view(c, enrollments) for c in courses]
+
+
+@course_router.get("/{course_id}")
+def get_course(course_id: str) -> dict:
+    course = next((c for c in storage.load("courses") if c["course_id"] == course_id), None)
+    if not course:
+        fail(404, "课程不存在")
+    return course_view(course, storage.load("enrollments"))
+
+
+# ---------------- 学生：选课、退课、我的课程 ----------------
+@enroll_router.post("/{course_id}/enroll", status_code=status.HTTP_201_CREATED)
+def enroll(course_id: str, student: StudentDep) -> dict:
+    courses = storage.load("courses")
+    course = next((c for c in courses if c["course_id"] == course_id), None)
+    if not course:
+        fail(404, "课程不存在")
+    enrollments = storage.load("enrollments")
+    if any(e["student_id"] == student["id"] and e["course_id"] == course_id for e in enrollments):
+        fail(409, "你已经选择过这门课程，不能重复选择")
+    if course["status"] != "开放选课":
+        fail(409, "课程已关闭，不能继续选课")
+    if sum(1 for e in enrollments if e["course_id"] == course_id) >= course["capacity"]:
+        fail(409, "选课失败：该课程已经满员。")
+    enrollments.append({"student_id": student["id"], "course_id": course_id})
+    storage.save("enrollments", enrollments)
+    return {"message": "选课成功", "course": course_view(course, enrollments)}
+
+
+@enroll_router.delete("/{course_id}/enroll")
+def drop_course(course_id: str, student: StudentDep) -> dict:
+    if not any(c["course_id"] == course_id for c in storage.load("courses")):
+        fail(404, "课程不存在")
+    enrollments = storage.load("enrollments")
+    if not any(e["student_id"] == student["id"] and e["course_id"] == course_id for e in enrollments):
+        fail(404, "你没有选择这门课程，无法退选")
+    keep = [e for e in enrollments if not (e["student_id"] == student["id"] and e["course_id"] == course_id)]
+    storage.save("enrollments", keep)
+    return {"message": "退选成功，课程剩余名额已恢复"}
+
+
+@me_router.get("/courses")
+def my_courses(student: StudentDep) -> list:
+    selected_ids = {e["course_id"] for e in storage.load("enrollments") if e["student_id"] == student["id"]}
+    enrollments = storage.load("enrollments")
+    return [course_view(c, enrollments) for c in storage.load("courses") if c["course_id"] in selected_ids]
+
+
+for router in (auth_router, admin_router, course_router, enroll_router, me_router):
+    app.include_router(router)
+
+
+if __name__ == "__main__":
+    # 直接传入 app 对象，这样从任何目录执行本文件都能启动
+    uvicorn.run(app, host="127.0.0.1", port=8000)
