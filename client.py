@@ -1,9 +1,16 @@
 """校园选课系统命令行客户端。客户端只通过 HTTP 调用服务端。"""
 
+from urllib.parse import quote
+
 import requests
 
 BASE_URL = "http://127.0.0.1:8000"
 TIMEOUT = 5
+
+
+def course_path(course_id: str, suffix: str = "") -> str:
+    """把课程编号编码后拼进路径，避免 #、? 之类的字符截断 URL。"""
+    return f"/courses/{quote(course_id, safe='')}{suffix}"
 
 
 class ApiClient:
@@ -25,6 +32,10 @@ class ApiClient:
             result = {"detail": response.text or "服务端返回了无法识别的数据"}
         if not response.ok:
             detail = result.get("detail", "请求失败") if isinstance(result, dict) else result
+            if isinstance(detail, list):
+                detail = "；".join(
+                    str(item.get("msg", item)) if isinstance(item, dict) else str(item) for item in detail
+                )
             print(f"操作失败（HTTP {response.status_code}）：{detail}")
             return None
         return result
@@ -50,7 +61,7 @@ def show_courses(courses):
 
 def show_course_detail(api):
     course_id = ask("请输入课程编号：")
-    course = api.request("GET", f"/courses/{course_id}")
+    course = api.request("GET", course_path(course_id))
     if course:
         print("课程详情：")
         for key, label in [
@@ -86,12 +97,12 @@ def student_menu(api):
             show_course_detail(api)
         elif choice == "4":
             course_id = ask("请输入要选择的课程编号：")
-            result = api.request("POST", f"/courses/{course_id}/enroll")
+            result = api.request("POST", course_path(course_id, "/enroll"))
             if result:
                 print(result["message"])
         elif choice == "5":
             course_id = ask("请输入要退选的课程编号：")
-            result = api.request("DELETE", f"/courses/{course_id}/enroll")
+            result = api.request("DELETE", course_path(course_id, "/enroll"))
             if result:
                 print(result["message"])
         elif choice == "6":
@@ -146,17 +157,17 @@ def admin_menu(api):
         elif choice == "5":
             course_id = ask("请输入要修改的课程编号：")
             data = course_form(include_id=False)
-            result = api.request("PUT", f"/admin/courses/{course_id}", json=data)
+            result = api.request("PUT", f"/admin/courses/{quote(course_id, safe='')}", json=data)
             if result:
                 print("课程修改成功。")
         elif choice == "6":
             course_id = ask("请输入要删除的课程编号：")
-            result = api.request("DELETE", f"/admin/courses/{course_id}")
+            result = api.request("DELETE", f"/admin/courses/{quote(course_id, safe='')}")
             if result:
                 print(result["message"])
         elif choice == "7":
             course_id = ask("请输入课程编号：")
-            students = api.request("GET", f"/admin/courses/{course_id}/students")
+            students = api.request("GET", f"/admin/courses/{quote(course_id, safe='')}/students")
             if students is not None:
                 if students:
                     for s in students:
@@ -174,6 +185,16 @@ def admin_menu(api):
             print("请输入有效菜单编号。")
 
 
+def ask_number(prompt, cast, hint="请输入数字。"):
+    """数字输入错了就重问，而不是让整个程序退出。"""
+    while True:
+        raw = ask(prompt)
+        try:
+            return cast(raw)
+        except ValueError:
+            print(hint)
+
+
 def course_form(include_id=True):
     if include_id:
         course_id = ask("课程编号：")
@@ -181,8 +202,8 @@ def course_form(include_id=True):
         **({"course_id": course_id} if include_id else {}),
         "name": ask("课程名称："),
         "teacher": ask("任课教师："),
-        "credits": float(ask("学分：")),
-        "capacity": int(ask("课程容量：")),
+        "credits": ask_number("学分：", float, "学分要填数字，例如 3 或 2.5。"),
+        "capacity": ask_number("课程容量：", int, "容量要填整数，例如 40。"),
         "status": ask("课程状态（开放选课/关闭选课）："),
     }
 

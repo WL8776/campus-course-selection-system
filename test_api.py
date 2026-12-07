@@ -11,11 +11,13 @@
 """
 
 import os
+from urllib.parse import quote
+
 import requests
 
 BASE = os.getenv("BASE_URL", "http://127.0.0.1:8000")
 STUDENTS = ["stu_test_01", "stu_test_02"]
-COURSES = ["CS101", "CS102", "BAD1"]
+COURSES = ["CS101", "CS102", "BAD1", "BLANK1"]
 passed = 0
 
 
@@ -101,6 +103,41 @@ def main():
         "缺少必填字段返回 422",
         requests.post(f"{BASE}/admin/courses", headers=ah, json={"course_id": "BAD1"}, timeout=5).status_code == 422,
     )
+    check(
+        "课程编号含斜杠被拒绝",
+        requests.post(f"{BASE}/admin/courses", headers=ah, json={**c1, "course_id": "A/B"}, timeout=5).status_code
+        == 422,
+    )
+    check(
+        "课程编号含井号被拒绝",
+        requests.post(f"{BASE}/admin/courses", headers=ah, json={**c1, "course_id": "C#1"}, timeout=5).status_code
+        == 422,
+    )
+    check(
+        "课程名全空白被拒绝",
+        requests.post(
+            f"{BASE}/admin/courses", headers=ah, json={**c1, "course_id": "BLANK1", "name": "   "}, timeout=5
+        ).status_code
+        == 422,
+    )
+    check(
+        "学号含空格被拒绝",
+        requests.post(
+            f"{BASE}/admin/students", headers=ah, json={"username": "s 1", "password": "1234"}, timeout=5
+        ).status_code
+        == 422,
+    )
+    check(
+        "空白密码被拒绝",
+        requests.post(
+            f"{BASE}/admin/students", headers=ah, json={"username": "stu_blank", "password": "    "}, timeout=5
+        ).status_code
+        == 422,
+    )
+    r = requests.post(f"{BASE}/admin/courses", headers=ah, json={**c1, "course_id": "数据结构"}, timeout=5)
+    check("中文课程编号可以使用", r.status_code == 201, r.text)
+    if r.status_code == 201:
+        requests.delete(f"{BASE}/admin/courses/{quote('数据结构', safe='')}", headers=ah, timeout=5)
 
     sr, sh = login(stu, "1234")
     check("学生登录", sr.status_code == 200 and sr.json()["role"] == "student")
