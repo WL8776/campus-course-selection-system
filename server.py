@@ -10,7 +10,7 @@ import uvicorn
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, status
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 import storage
 
@@ -55,11 +55,15 @@ def check_id(value: str) -> str:
 
 
 class LoginInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     username: str = Field(min_length=1, max_length=40)
     password: str = Field(min_length=1, max_length=100)
 
 
 class StudentInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     username: str = Field(min_length=1, max_length=40, pattern=ID_PATTERN)
     password: str = Field(min_length=4, max_length=100)
 
@@ -77,6 +81,8 @@ class StudentInput(BaseModel):
 
 
 class CourseInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     course_id: str = Field(min_length=1, max_length=30, pattern=ID_PATTERN)
     name: str = Field(min_length=1, max_length=100)
     teacher: str = Field(min_length=1, max_length=60)
@@ -98,6 +104,8 @@ class CourseInput(BaseModel):
 
 
 class CourseUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str = Field(min_length=1, max_length=100)
     teacher: str = Field(min_length=1, max_length=60)
     credits: float = Field(gt=0, le=30)
@@ -151,7 +159,6 @@ def student_only(user: Annotated[dict, Depends(current_user)]) -> dict:
     return user
 
 
-AdminDep = Annotated[dict, Depends(admin_only)]
 StudentDep = Annotated[dict, Depends(student_only)]
 
 # 不同功能使用不同路由：登录、管理员、课程查询、选课、个人课程
@@ -258,7 +265,7 @@ def create_course(data: CourseInput) -> dict:
         course = data.model_dump()
         courses.append(course)
         storage.save("courses", courses)
-        return course
+        return course_view(course, [])
 
 
 @admin_router.put("/courses/{course_id}")

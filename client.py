@@ -37,12 +37,20 @@ class ApiClient:
                     str(item.get("msg", item)) if isinstance(item, dict) else str(item) for item in detail
                 )
             print(f"操作失败（HTTP {response.status_code}）：{detail}")
+            if response.status_code == 401 and self.token:
+                self.token = None
+                print("登录已失效，请重新登录。")
             return None
         return result
 
 
 def ask(prompt):
     return input(prompt).strip()
+
+
+def ask_secret(prompt):
+    """密码原样返回：不去空格，避免和服务端保存的密码对不上。"""
+    return input(prompt)
 
 
 def show_courses(courses):
@@ -74,7 +82,7 @@ def show_course_detail(api):
             ("remaining", "剩余名额"),
             ("status", "课程状态"),
         ]:
-            print(f"{label}：{course[key]}")
+            print(f"{label}：{course.get(key, '-')}")
 
 
 def student_menu(api):
@@ -130,7 +138,7 @@ def admin_menu(api):
         print("9. 退出登录")
         choice = ask("请选择：")
         if choice == "1":
-            data = {"username": ask("学号/用户名："), "password": ask("初始密码（至少4位）：")}
+            data = {"username": ask("学号/用户名："), "password": ask_secret("初始密码（至少4位）：")}
             result = api.request("POST", "/admin/students", json=data)
             if result:
                 print(f"已创建学生：{result['username']}")
@@ -195,6 +203,18 @@ def ask_number(prompt, cast, hint="请输入数字。"):
             print(hint)
 
 
+def choose_status():
+    print("1. 开放选课")
+    print("2. 关闭选课")
+    while True:
+        choice = ask("请选择课程状态：")
+        if choice == "1":
+            return "开放选课"
+        if choice == "2":
+            return "关闭选课"
+        print("请输入 1 或 2。")
+
+
 def course_form(include_id=True):
     if include_id:
         course_id = ask("课程编号：")
@@ -204,7 +224,7 @@ def course_form(include_id=True):
         "teacher": ask("任课教师："),
         "credits": ask_number("学分：", float, "学分要填数字，例如 3 或 2.5。"),
         "capacity": ask_number("课程容量：", int, "容量要填整数，例如 40。"),
-        "status": ask("课程状态（开放选课/关闭选课）："),
+        "status": choose_status(),
     }
 
 
@@ -220,7 +240,7 @@ def main():
             print("请输入有效菜单编号。")
             continue
         username = ask("用户名/学号：")
-        password = ask("密码：")
+        password = ask_secret("密码：")
         result = api.request("POST", "/auth/login", json={"username": username, "password": password})
         if not result:
             continue

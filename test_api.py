@@ -11,14 +11,17 @@
 """
 
 import os
+import sys
+import threading
 from urllib.parse import quote
 
 import requests
 
 BASE = os.getenv("BASE_URL", "http://127.0.0.1:8000")
 STUDENTS = ["stu_test_01", "stu_test_02"]
-COURSES = ["CS101", "CS102", "BAD1", "BLANK1"]
+COURSES = ["CS101", "CS102", "BAD1", "BLANK1", "CONC1"]
 passed = 0
+failed = []
 
 
 def check(label, condition, extra=""):
@@ -27,6 +30,7 @@ def check(label, condition, extra=""):
         passed += 1
         print(f"[通过] {label}")
     else:
+        failed.append(label)
         print(f"[失败] {label} {extra}")
 
 
@@ -38,6 +42,13 @@ def login(username, password):
 def cleanup(admin_headers):
     """删除测试数据，保证脚本可以重复运行。"""
     for name in STUDENTS:
+        # 上一次可能停在“停用学生”那一步，先启用再清理
+        requests.patch(
+            f"{BASE}/admin/students/{name}/active",
+            headers=admin_headers,
+            params={"active": "true"},
+            timeout=5,
+        )
         _, headers = login(name, "1234")
         if headers:
             for course in requests.get(f"{BASE}/me/courses", headers=headers, timeout=5).json():
@@ -254,8 +265,39 @@ def main():
         == 404,
     )
 
-    check("退出登录", requests.post(f"{BASE}/auth/logout", headers=login(stu, "1234")[1], timeout=5).status_code == 200)
-    check("退出后 Token 失效", requests.get(f"{BASE}/me/courses", headers=sh, timeout=5).status_code == 401)
+    logout_headers = login(stu, "1234")[1]
+    check("退出登录", requests.post(f"{BASE}/auth/logout", headers=logout_headers, timeout=5).status_code == 200)
+    check("退出后 Token 失效", requests.get(f"{BASE}/me/courses", headers=logout_headers, timeout=5).status_code == 401)
+
+    # 并发抢同一个名额，只允许一个成功
+    requests.post(
+        f"{BASE}/admin/courses",
+        headers=ah,
+        json={
+            "course_id": "CONC1",
+            "name": "并发测试",
+            "teacher": "张老师",
+            "credits": 1,
+            "capacity": 1,
+            "status": "开放选课",
+        },
+        timeout=5,
+    )
+    h1 = login(STUDENTS[0], "1234")[1]
+    h2 = login(STUDENTS[1], "1234")[1]
+    codes = []
+
+    def grab(headers):
+        codes.append(requests.post(f"{BASE}/courses/CONC1/enroll", headers=headers, timeout=5).status_code)
+
+    threads = [threading.Thread(target=grab, args=(h,)) for h in (h1, h2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    check("并发抢名额只允许一个成功", sorted(codes) == [201, 409], str(codes))
+    roster = requests.get(f"{BASE}/admin/courses/CONC1/students", headers=ah, timeout=5).json()
+    check("并发后名单只有一人", len(roster) == 1, str(roster))
 
     cleanup(ah)
     check(
@@ -263,6 +305,11 @@ def main():
         not any(s["id"] in STUDENTS for s in requests.get(f"{BASE}/admin/students", headers=ah, timeout=5).json()),
     )
 
+    if failed:
+        print(f"\n通过 {passed} 项，失败 {len(failed)} 项：")
+        for name in failed:
+            print(f"  - {name}")
+        sys.exit(1)
     print(f"\n共 {passed} 项检查通过")
 
 
