@@ -228,3 +228,5 @@ __marimo__/
 .ruff_cache/
 data/*.json
 !data/.gitkeep
+data/*.bad-*
+data/*.tmp
