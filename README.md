@@ -120,6 +120,17 @@ python server.py
 **PyCharm 里 import 有波浪线**
 解释器没选对。`File → Settings → Project → Python Interpreter` 选择项目里的 `.venv`，然后等待重建索引。
 
+**PyCharm 提示“Python 解释器无效”**
+项目被移动、或者 `.venv` 被删除重建后，PyCharm 记录的旧路径就失效了。在
+`File → Settings → Project → Python Interpreter` 里把解释器重新指向
+`<项目目录>\.venv\Scripts\python.exe`；如果列表里那项是红的，先删掉再加回来，
+最后执行一次 `File → Invalidate Caches… → Invalidate and Restart`。`.venv` 不要提交到仓库，
+它只在本机存在。
+
+**`pip install -r requirements.txt` 报 `UnicodeDecodeError: 'gbk' codec can't decode`**
+这是旧版本的依赖文件带了中文注释、在中文 Windows 下被按 GBK 解码导致的，最新仓库已经改成纯 ASCII 注释。
+如果本地还是旧文件，执行 `git pull` 或重新下载即可。
+
 ## License
 
 [MIT](LICENSE)
