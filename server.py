@@ -24,10 +24,9 @@ WRITE_LOCK = RLock()
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """服务启动时准备数据文件（新写法，替代已弃用的 on_event）。"""
     storage.initialize()
-    app.state.data_dir = str(storage.DATA_DIR)
     yield
 
 

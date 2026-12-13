@@ -215,17 +215,17 @@ def choose_status():
         print("请输入 1 或 2。")
 
 
-def course_form(include_id=True):
-    if include_id:
-        course_id = ask("课程编号：")
-    return {
-        **({"course_id": course_id} if include_id else {}),
+def course_form(include_id=True) -> dict:
+    course_id = ask("课程编号：") if include_id else ""
+    form = {
         "name": ask("课程名称："),
         "teacher": ask("任课教师："),
         "credits": ask_number("学分：", float, "学分要填数字，例如 3 或 2.5。"),
         "capacity": ask_number("课程容量：", int, "容量要填整数，例如 40。"),
         "status": choose_status(),
     }
+    # 编号只出现在创建课程时，修改课程不能带 course_id（服务端 extra="forbid"）
+    return {"course_id": course_id, **form} if include_id else form
 
 
 def main():
