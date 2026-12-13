@@ -21,7 +21,7 @@ storage.py        JSON 存储：初始化、读取、原子写入
 test_api.py       50 项端到端测试（真实 HTTP 请求）
 requirements.txt  依赖
 data/             运行时生成的数据文件（仓库里只有 .gitkeep）
-启动服务端.bat      Windows 双击启动（等价于 python server.py）
+启动服务端.bat      Windows 双击启动（有 .venv 就用 .venv，否则用系统 python）
 启动客户端.bat      Windows 双击启动
 运行测试.bat        Windows 双击运行测试
 ```
@@ -57,7 +57,7 @@ git clone https://github.com/WL8776/campus-course-selection-system.git
 cd campus-course-selection-system
 ```
 
-没有 Git 的话，在 GitHub 页面点 **Code → Download ZIP**，解压后进入目录。
+没有 Git 的话，在 GitHub 页面点 **Code → Download ZIP**，解压后进入**直接含有 `server.py` 的那一层目录**（有的解压工具会多套一层同名文件夹，要进到最里面能看到 `server.py` 的那层）。
 
 > 之后所有命令都必须在**这个项目目录**里执行。提示 `Could not open requirements file` 基本都是因为没 `cd` 进来。
 
@@ -106,12 +106,14 @@ python server.py
 
 ## 四、启动服务端
 
-**新开一个终端**，进入项目目录：
+**新开一个终端**，进入项目目录（就是存放 `server.py`、`.venv` 的那一层，第三节创建虚拟环境时所在的目录）：
 
 ```powershell
-cd campus-course-selection-system
+cd <你的项目目录>
 .\.venv\Scripts\python.exe server.py
 ```
+
+> 不要再 `cd` 进下一层同名文件夹。`.venv` 只建在第三节执行命令的那个目录里，进错目录会提示找不到 `.\.venv\Scripts\python.exe`。
 
 （系统 Python 方案则用 `python server.py`。）
 
@@ -147,10 +149,10 @@ Invoke-WebRequest http://127.0.0.1:8000/ -UseBasicParsing
 
 ## 五、启动客户端
 
-**再开一个终端**，同样进入项目目录：
+**再开一个终端**，同样进入项目目录（与服务端是同一个目录）：
 
 ```powershell
-cd campus-course-selection-system
+cd <你的项目目录>
 .\.venv\Scripts\python.exe client.py
 ```
 
@@ -258,6 +260,7 @@ data/tokens.json        登录 Token
 | `Could not open requirements file` | 不在项目目录 | 先 `cd` 到项目目录 |
 | `ModuleNotFoundError: No module named 'fastapi'` | 用了没装依赖的解释器 | 换 `.venv` 里的 python，或重新 `pip install` |
 | `Cannot run program ... python.exe ... CreateProcess error=2` | PyCharm 记的解释器路径不存在 | 重选解释器，见第八节 |
+| `无法将 .\.venv\Scripts\python.exe 项识别为 ...` / 找不到该路径 | 当前终端不在项目根目录（常见是多套了一层同名文件夹，或 .venv 建在别处） | `cd` 到直接含 `server.py` 与 `.venv` 的那一层再执行 |
 | `[Errno 10048] address already in use` | 8000 已被占用（常见是上一个窗口没关） | 先停掉旧服务；确实要换端口时，`client.py` 里的 `BASE_URL` 也要一起改 |
 | `Can't open file ... server.p` | 文件名打错 | 写全 `server.py` |
 | `UnicodeDecodeError: 'gbk' codec can't decode` | 旧版 `requirements.txt` 带中文注释 | `git pull` 或重新下载，最新版是纯 ASCII |

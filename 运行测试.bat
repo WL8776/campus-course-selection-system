@@ -2,8 +2,10 @@
 cd /d "%~dp0"
 title Campus Course API Tests
 chcp 65001 >nul
-echo Make sure the server is running first (start_server.bat).
+set "PY=python"
+if exist ".venv\Scripts\python.exe" set "PY=.venv\Scripts\python.exe"
+echo Make sure the server is running first (double-click the server bat file).
 echo.
-python test_api.py
+"%PY%" test_api.py
 echo.
 pause
