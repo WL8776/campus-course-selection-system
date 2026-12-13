@@ -279,8 +279,6 @@ data/tokens.json        登录 Token
 
 若提示「Python 解释器无效 / `CreateProcess error=2`」，说明记录的 `python.exe` 路径已不存在：删掉该解释器条目，按上面重新指定，再 `File → Invalidate Caches… → Invalidate and Restart`。**不要**在解释器无效时点 PyCharm 的「安装依赖」提示。
 
-`server.py` 里有 5 处 `# noinspection PyDecorator`：PyCharm 的 PyDecorator 检查认为 `@field_validator` + `@classmethod` 的组合「收不到可调用的对象」，但这是 Pydantic v2 规定的写法，属检查器误报。抑制注释只影响 IDE 提示，不影响运行；校验逻辑由 `test_api.py` 里的 422 用例覆盖。
-
 ## 主要接口
 
 | 方法   | 路径                                      | 说明                     |
