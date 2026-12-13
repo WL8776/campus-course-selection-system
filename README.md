@@ -20,6 +20,8 @@ client.py         命令行客户端：菜单、HTTP 调用、结果打印
 storage.py        JSON 存储：初始化、读取、原子写入
 test_api.py       50 项端到端测试（真实 HTTP 请求）
 requirements.txt  依赖
+pyproject.toml    静态检查配置：ruff（风格+真问题）、mypy（类型）
+.github/          CI：每次提交自动跑静态检查与 50 项测试
 data/             运行时生成的数据文件（仓库里只有 .gitkeep）
 启动服务端.bat      Windows 双击启动（有 .venv 就用 .venv，否则用系统 python）
 启动客户端.bat      Windows 双击启动
@@ -285,6 +287,27 @@ data/tokens.json        登录 Token
 | GET | `/me/courses` | 我的已选课程 |
 
 除登录外，所有接口都需要请求头 `Authorization: Bearer <token>`。
+
+# 代码质量检查
+
+项目内置 `ruff`（风格 + 真问题）与 `mypy`（类型）配置，提交后由 GitHub Actions 自动执行（`.github/workflows/ci.yml`）。
+
+本地执行：
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install ruff mypy
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\python.exe -m mypy .
+```
+
+**当前基线：`ruff` 0 项、`mypy` 0 项、端到端测试 50 项通过。**
+
+两条配置是有意为之，不是遗漏：
+
+| 配置 | 原因 |
+|---|---|
+| `target-version = "py39"` | 项目声明支持 Python 3.9，所以**不采纳**「`Optional[str]` → `str \| None`」这类现代化建议：`X \| None` 需要 3.10，而 FastAPI 会在运行时求值注解，3.9 下会 `TypeError` |
+| `line-length = 120` | 现有代码最长行 119 列；按默认 88 列会产生 92 处纯格式告警，120 是贴合本项目的约定 |
 
 # 说明与局限
 

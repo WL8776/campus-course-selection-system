@@ -1,0 +1,35 @@
+# 静态检查配置：ruff（风格 + 真问题）与 mypy（类型）
+# 用法：
+#   ruff check .
+#   python -m mypy .
+
+[tool.ruff]
+# 项目声明支持 Python 3.9+，因此不做 3.10 才有的语法现代化改造
+# （例如 `Optional[str]` -> `str | None`：3.9 的运行时注解求值会 TypeError）
+target-version = "py39"
+# 与现有代码风格一致：项目内最长行 119 列
+line-length = 120
+exclude = [".venv", "data", "__pycache__"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle 错误
+    "W",   # pycodestyle 警告
+    "F",   # pyflakes：未使用导入、未定义名等真问题
+    "I",   # isort：导入顺序
+    "N",   # pep8-naming：命名规范
+    "UP",  # pyupgrade：按 target-version 现代化
+    "B",   # flake8-bugbear：常见陷阱
+    "SIM", # flake8-simplify：可简化写法
+    "C4",  # flake8-comprehensions
+    "RET", # flake8-return：多余 return
+    "ARG", # flake8-unused-arguments
+]
+
+[tool.mypy]
+# 新版 mypy 已不再支持 3.9 作为目标版本，这里取 3.10；
+# 对 3.9 的语法兼容性由上面的 ruff target-version = "py39" 保证
+python_version = "3.10"
+ignore_missing_imports = true
+warn_unused_ignores = true
+files = ["server.py", "client.py", "storage.py", "test_api.py"]

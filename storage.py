@@ -30,7 +30,7 @@ REQUIRED_FIELDS = {
 LOCK = RLock()
 
 
-class DataCorrupted(Exception):
+class DataCorruptedError(Exception):
     """数据文件无法解析时抛出，避免把坏文件当成空数据。"""
 
 
@@ -46,7 +46,7 @@ def _fail_with_backup(name: str, reason: str):
     """备份坏文件并抛出统一的异常信息。"""
     path = FILES[name]
     backup = _backup(path)
-    raise DataCorrupted(f"{path.name} {reason}，已备份为 {backup.name}")
+    raise DataCorruptedError(f"{path.name} {reason}，已备份为 {backup.name}")
 
 
 def initialize() -> None:
@@ -59,7 +59,7 @@ def initialize() -> None:
         for name in FILES:
             try:
                 load(name)
-            except DataCorrupted as exc:
+            except DataCorruptedError as exc:
                 logger.warning("%s，已重建空文件", exc)
                 save(name, [])
         users = load("users")

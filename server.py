@@ -39,8 +39,8 @@ app = FastAPI(
 )
 
 
-@app.exception_handler(storage.DataCorrupted)
-async def data_corrupted_handler(request: Request, exc: storage.DataCorrupted) -> JSONResponse:
+@app.exception_handler(storage.DataCorruptedError)
+async def data_corrupted_handler(request: Request, exc: storage.DataCorruptedError) -> JSONResponse:
     """数据文件损坏时返回 503，绝不把坏文件当成空数据写回。"""
     logger.warning("%s %s 数据文件损坏：%s", request.method, request.url.path, exc)
     return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content={"detail": f"数据文件异常：{exc}"})

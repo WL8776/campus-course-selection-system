@@ -21,7 +21,7 @@ BASE = os.getenv("BASE_URL", "http://127.0.0.1:8000")
 STUDENTS = ["stu_test_01", "stu_test_02"]
 COURSES = ["CS101", "CS102", "BAD1", "BLANK1", "CONC1"]
 passed = 0
-failed = []
+failed: list[str] = []
 
 
 def check(label, condition, extra=""):
