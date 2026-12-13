@@ -74,12 +74,17 @@ class StudentInput(BaseModel):
     username: str = Field(min_length=1, max_length=40, pattern=ID_PATTERN)
     password: str = Field(min_length=4, max_length=100)
 
+    # noinspection PyDecorator
+    # Pydantic v2 规定 @classmethod 必须写在 @field_validator 之下，
+    # 于是 field_validator 接收到的是 classmethod 对象，PyCharm 的 PyDecorator 检查会误报；
+    # 运行时行为正确，由 test_api.py 的 422 用例覆盖。
     @field_validator("username", mode="before")
     @classmethod
     def username_pattern(cls, value: str) -> str:
         """校验学号格式。"""
         return check_id(value)
 
+    # noinspection PyDecorator
     @field_validator("password")
     @classmethod
     def password_not_blank(cls, value: str) -> str:
@@ -100,12 +105,14 @@ class CourseInput(BaseModel):
     capacity: int = Field(gt=0, le=10000)
     status: CourseStatus = "开放选课"
 
+    # noinspection PyDecorator
     @field_validator("course_id", mode="before")
     @classmethod
     def course_id_pattern(cls, value: str) -> str:
         """校验课程编号格式。"""
         return check_id(value)
 
+    # noinspection PyDecorator
     @field_validator("name", "teacher")
     @classmethod
     def text_not_blank(cls, value: str) -> str:
@@ -125,6 +132,7 @@ class CourseUpdate(BaseModel):
     capacity: int = Field(gt=0, le=10000)
     status: CourseStatus
 
+    # noinspection PyDecorator
     @field_validator("name", "teacher")
     @classmethod
     def text_not_blank(cls, value: str) -> str:
