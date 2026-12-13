@@ -14,7 +14,7 @@
 
 ## 目录结构
 
-```
+```text
 server.py         FastAPI 服务端：路由、校验、鉴权、业务规则
 client.py         命令行客户端：菜单、HTTP 调用、结果打印
 storage.py        JSON 存储：初始化、读取、原子写入
@@ -30,9 +30,7 @@ data/             运行时生成的数据文件（仓库里只有 .gitkeep）
 
 `.venv/`、`data/*.json`、`__pycache__/`、`.idea/` 都在 `.gitignore` 里，不会提交。
 
----
-
-# 快速开始（9 步，约 5 分钟）
+## 快速开始（9 步，约 5 分钟）
 
 **前置条件**：已安装 Python 3.9+ 与 Git。先确认：
 
@@ -41,9 +39,9 @@ python -V        # 本教程实测 Python 3.10.11
 git --version
 ```
 
-下面每一步都有「预期结果」。**预期不对就停下排查，不要硬往下走。**
+下面每一步都有「预期结果」。预期不对就停下排查，不要硬往下走。
 
-## 第 1 步：克隆仓库
+### 第 1 步：克隆仓库
 
 ```powershell
 mkdir D:\demo
@@ -53,12 +51,12 @@ cd campus-course-selection-system
 dir
 ```
 
-**预期：** `dir` 里**直接看到 `server.py`**，以及 `client.py`、`storage.py`、`test_api.py`、`requirements.txt`、`data`、三个 `.bat`。
+预期：`dir` 里**直接看到 `server.py`**，以及 `client.py`、`storage.py`、`test_api.py`、`requirements.txt`、`data`、三个 `.bat`。
 
 > ⚠️ 判断标准只有一条：`dir` 里能直接看到 `server.py`。
 > 如果你看到的是一个叫 `campus-course-selection-system` 的**文件夹**，说明解压/克隆多套了一层，继续 `cd` 进去，直到能看到 `server.py` 为止。后面所有命令都必须在「能看到 `server.py` 的这一层」执行。
 
-## 第 2 步：创建虚拟环境并安装依赖
+### 第 2 步：创建虚拟环境并安装依赖
 
 ```powershell
 python -m venv .venv
@@ -66,25 +64,25 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -c "import fastapi, uvicorn, requests; print('依赖 OK')"
 ```
 
-**预期：** 最后一行输出 `依赖 OK`。
+预期：最后一行输出 `依赖 OK`。
 
 - 第一条无输出即成功；第二条会下载依赖，约 1 分钟。
 - `WARNING: There was an error checking the latest version of pip.` 可忽略。
 - 报 `-r option requires 1 argument`：命令被终端换行截断了，重新粘贴完整一行。
 - 不想用虚拟环境：`python -m pip install -r requirements.txt`，之后把下面所有 `.\.venv\Scripts\python.exe` 换成 `python`。
 
-## 第 3 步：启动服务端（窗口 1）
+### 第 3 步：启动服务端（窗口 1）
 
-**新开一个 PowerShell 窗口**，保持它一直开着：
+新开一个 PowerShell 窗口，保持它一直开着：
 
 ```powershell
 cd D:\demo\campus-course-selection-system
 .\.venv\Scripts\python.exe server.py
 ```
 
-**预期（最后一行是关键）：**
+预期（最后一行是关键）：
 
-```
+```text
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
@@ -94,9 +92,9 @@ INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
 
 > 这个窗口**不能关**。按 `Ctrl+C` 才是正常停止。
 
-## 第 4 步：启动客户端并登录管理员（窗口 2）
+### 第 4 步：启动客户端并登录管理员（窗口 2）
 
-**再新开一个 PowerShell 窗口**：
+再新开一个 PowerShell 窗口：
 
 ```powershell
 cd D:\demo\campus-course-selection-system
@@ -105,9 +103,9 @@ cd D:\demo\campus-course-selection-system
 
 按提示依次输入：`1`（登录）→ `admin` → `admin123`
 
-**预期：** `登录成功，欢迎 admin！`，进入 9 项的管理员菜单。
+预期：`登录成功，欢迎 admin！`，进入 9 项的管理员菜单。
 
-## 第 5 步：建一个学生、一门课，再看课程列表
+### 第 5 步：建一个学生、一门课，再看课程列表
 
 在客户端里按 `请选择：` 后面的顺序输入：
 
@@ -125,15 +123,15 @@ cd D:\demo\campus-course-selection-system
 | `1` | 请选择课程状态 | 1=开放选课 |
 | `8` | 请选择 | 查看课程列表 |
 
-**预期：** 出现 `已创建学生：2024001`、`课程创建成功。`，课程表里有一行：
+预期：出现 `已创建学生：2024001`、`课程创建成功。`，课程表里有一行：
 
-```
+```text
 cs101 | python | 张老师 | 3.0 | 0/2 | 2 | 开放选课
 ```
 
 看 `0/2` 和剩余 `2` —— 初始名额正确。
 
-## 第 6 步：退出管理员，学生登录并选课
+### 第 6 步：退出管理员，学生登录并选课
 
 继续在客户端里输入：
 
@@ -147,9 +145,9 @@ cs101 | python | 张老师 | 3.0 | 0/2 | 2 | 开放选课
 | `cs101` | 请输入要选择的课程编号 |
 | `6` | 请选择（查看我的课程） |
 
-**预期：** `已退出登录。` → `登录成功，欢迎 2024001！` → `选课成功` → 表格显示
+预期：`已退出登录。` → `登录成功，欢迎 2024001！` → `选课成功` → 表格显示
 
-```
+```text
 cs101 | python | 张老师 | 3.0 | 1/2 | 1 | 开放选课
 ```
 
@@ -157,7 +155,7 @@ cs101 | python | 张老师 | 3.0 | 1/2 | 1 | 开放选课
 
 > 课程编号必须和创建时完全一致（`cs101`）。输成 `CS101` 或 `cs001` 会返回 `404 课程不存在`，这是正常的错误提示，不是程序坏了。
 
-## 第 7 步：退选并结束客户端
+### 第 7 步：退选并结束客户端
 
 | 你要输入 | 提示语 |
 |---|---|
@@ -168,38 +166,36 @@ cs101 | python | 张老师 | 3.0 | 1/2 | 1 | 开放选课
 | `7` | 请选择（退出登录） |
 | `0` | 请选择（结束程序） |
 
-**预期：** `退选成功，课程剩余名额已恢复` → `没有找到课程。` → 课程表回到 `0/2`、剩余 `2` → `已退出登录。` → `再见。`
+预期：`退选成功，课程剩余名额已恢复` → `没有找到课程。` → 课程表回到 `0/2`、剩余 `2` → `已退出登录。` → `再见。`
 
-## 第 8 步：重启服务端，验证数据没丢
+### 第 8 步：重启服务端，验证数据没丢
 
 1. 到**窗口 1**（服务端）按 `Ctrl+C`，看到 `Application shutdown complete.`
 2. 重新执行 `.\.venv\Scripts\python.exe server.py`，看到 `Uvicorn running` 再次出现
 3. 在**窗口 2** 重新 `client.py`，用 `admin / admin123` 登录，选 `2` 查看学生、`8` 查看课程
 
-**预期：** 学生 `2024001` 还在，课程 `cs101` 还在（`0/2`、剩余 `2`）。**数据在 = 持久化验收通过。**
+预期：学生 `2024001` 还在，课程 `cs101` 还在（`0/2`、剩余 `2`）。**数据在 = 持久化验收通过。**
 
-## 第 9 步：运行自动测试
+### 第 9 步：运行自动测试
 
-用**第三个空闲窗口**（服务端保持运行）：
+用第三个空闲窗口（服务端保持运行）：
 
 ```powershell
 cd D:\demo\campus-course-selection-system
 .\.venv\Scripts\python.exe test_api.py
 ```
 
-**预期最后一行：**
+预期最后一行：
 
-```
+```text
 共 50 项检查通过
 ```
 
 测试会创建 `stu_test_*` 等临时数据并在结束时自动清理，可重复运行。不要和手动演示同时进行。
 
----
+## 以后每次使用
 
-# 以后每次使用
-
-**方式一：双击（最省事）**
+### 方式一：双击（最省事）
 
 | 双击 | 作用 |
 |---|---|
@@ -209,7 +205,7 @@ cd D:\demo\campus-course-selection-system
 
 三个脚本会自动优先使用 `.venv`，没有 `.venv` 时回退系统 `python`。
 
-**方式二：命令行（两个窗口）**
+### 方式二：命令行（两个窗口）
 
 ```powershell
 cd D:\demo\campus-course-selection-system
@@ -217,7 +213,7 @@ cd D:\demo\campus-course-selection-system
 .\.venv\Scripts\python.exe client.py    # 窗口 2
 ```
 
-**改代码自动重启：**
+### 改代码自动重启
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn server:app --reload
@@ -225,9 +221,7 @@ cd D:\demo\campus-course-selection-system
 
 必须是 `server:app` 这种「模块:变量」写法，`--reload` 才能重新导入。
 
----
-
-# 常见报错对照
+## 常见报错对照
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
@@ -243,11 +237,9 @@ cd D:\demo\campus-course-selection-system
 | `409` 相关提示 | 业务规则拦截（编号重复、满员、重复选课、有选课记录不能删） | 按提示调整，属于正常校验 |
 | 启动提示 `xxx 不是合法 JSON` | 数据文件损坏 | 已自动备份为 `data/*.bad-*` 并重建 |
 
----
+## 数据存储
 
-# 数据存储
-
-```
+```text
 data/users.json         用户（含初始管理员 admin / admin123）
 data/courses.json       课程
 data/enrollments.json   选课记录
@@ -258,7 +250,28 @@ data/tokens.json        登录 Token
 - 文件损坏时自动备份为 `*.bad-时间戳`，不会静默覆盖
 - 换数据目录：`$env:DATA_DIR = "D:\course-data"` 后再启动服务端
 
-# 在 PyCharm 里运行
+## 代码质量检查
+
+项目内置 `ruff`（风格 + 真问题）与 `mypy`（类型）配置，提交后由 GitHub Actions 自动执行（`.github/workflows/ci.yml`）。
+
+本地执行：
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install ruff mypy
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\python.exe -m mypy .
+```
+
+当前基线：`ruff` 0 项、`mypy` 0 项、端到端测试 50 项通过。
+
+两条配置是有意为之，不是遗漏：
+
+| 配置 | 原因 |
+|---|---|
+| `target-version = "py39"` | 项目声明支持 Python 3.9，所以**不采纳**「`Optional[str]` → `str \| None`」这类现代化建议：`X \| None` 需要 3.10，而 FastAPI 会在运行时求值注解，3.9 下会 `TypeError` |
+| `line-length = 120` | 现有代码最长行 119 列；按默认 88 列会产生 92 处纯格式告警，120 是贴合本项目的约定 |
+
+## 在 PyCharm 里运行
 
 1. `File → Open` 选择项目目录
 2. `Settings → Project → Python Interpreter → Add Interpreter → Existing`，指向 `<项目目录>\.venv\Scripts\python.exe`
@@ -266,7 +279,7 @@ data/tokens.json        登录 Token
 
 若提示「Python 解释器无效 / `CreateProcess error=2`」，说明记录的 `python.exe` 路径已不存在：删掉该解释器条目，按上面重新指定，再 `File → Invalidate Caches… → Invalidate and Restart`。**不要**在解释器无效时点 PyCharm 的「安装依赖」提示。
 
-# 主要接口
+## 主要接口
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
@@ -288,31 +301,10 @@ data/tokens.json        登录 Token
 
 除登录外，所有接口都需要请求头 `Authorization: Bearer <token>`。
 
-# 代码质量检查
-
-项目内置 `ruff`（风格 + 真问题）与 `mypy`（类型）配置，提交后由 GitHub Actions 自动执行（`.github/workflows/ci.yml`）。
-
-本地执行：
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install ruff mypy
-.\.venv\Scripts\ruff.exe check .
-.\.venv\Scripts\python.exe -m mypy .
-```
-
-**当前基线：`ruff` 0 项、`mypy` 0 项、端到端测试 50 项通过。**
-
-两条配置是有意为之，不是遗漏：
-
-| 配置 | 原因 |
-|---|---|
-| `target-version = "py39"` | 项目声明支持 Python 3.9，所以**不采纳**「`Optional[str]` → `str \| None`」这类现代化建议：`X \| None` 需要 3.10，而 FastAPI 会在运行时求值注解，3.9 下会 `TypeError` |
-| `line-length = 120` | 现有代码最长行 119 列；按默认 88 列会产生 92 处纯格式告警，120 是贴合本项目的约定 |
-
-# 说明与局限
+## 说明与局限
 
 本项目是课程设计：JSON 文件存储、密码明文、Token 无有效期，适合本地演示和学习，不适合直接用于生产环境。并发只在单进程内做了保护，开多个 worker 前需要换成数据库。
 
-# License
+## License
 
 [MIT](LICENSE)
