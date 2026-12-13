@@ -1,15 +1,15 @@
 # 校园选课管理系统
 
-基于 **FastAPI** 与 **命令行** 的校园选课系统。客户端只通过 HTTP 调用服务端，服务端把用户、课程和选课记录保存为本地 JSON 文件，重启后数据不丢失。
+基于 **FastAPI** + **命令行客户端** 的校园选课系统。客户端只通过 HTTP 调用服务端，数据保存为本地 JSON 文件，重启后不丢失。
 
 ## 功能
 
-- 登录、退出登录，Token 鉴权，管理员与学生权限隔离
+- 登录 / 退出，Token 鉴权，管理员与学生权限隔离
 - 管理员：创建学生、查看学生、启用/停用学生、创建课程、修改课程、删除课程、查看课程选课名单
 - 学生：查看全部课程、按编号/名称/教师搜索、查看课程详情与剩余名额、选课、退选、查看已选课程
-- 业务规则全部在服务端校验：重复选课、课程已关闭、名额已满、账号被停用、越权操作、编号重复等
-- 输入有白名单：课程编号与学号只允许中文、字母、数字、下划线和短横线，避免 `/`、`#` 破坏 URL
-- 并发保护：选课、退选、建课等读改写操作加了进程内写锁；数据文件损坏时返回 503 并自动备份
+- 业务规则全部在服务端校验：重复选课、课程已关闭、名额已满、账号被停用、越权操作、编号重复
+- 编号白名单：课程编号与学号只允许中文、字母、数字、下划线、短横线（避免 `/`、`#` 破坏 URL）
+- 并发保护：选课/退选/建课等读改写操作加进程内写锁；数据文件损坏时返回 503 并自动备份
 - 接口文档：<http://127.0.0.1:8000/docs>
 
 ## 目录结构
@@ -30,94 +30,57 @@ data/             运行时生成的数据文件（仓库里只有 .gitkeep）
 
 ---
 
-## 一、准备工作
+# 快速开始（9 步，约 5 分钟）
 
-要求 **Python 3.9 及以上**。先确认版本：
+**前置条件**：已安装 Python 3.9+ 与 Git。先确认：
 
 ```powershell
-python -V
+python -V        # 本教程实测 Python 3.10.11
+git --version
 ```
 
-- 输出 `Python 3.9.x` ~ `Python 3.13.x` 都可以；
-- 如果提示“不是内部或外部命令”，把 Python 装上，并在安装时勾选 **Add Python to PATH**；
-- 如果 `python` 指向 Microsoft Store 的占位程序（一敲就弹商店），改用 `py -3 -V` 确认，或在 PATH 里调整顺序。
+下面每一步都有「预期结果」。**预期不对就停下排查，不要硬往下走。**
 
-确认 `pip` 可用：
+## 第 1 步：克隆仓库
 
 ```powershell
-python -m pip -V
-```
-
----
-
-## 二、获取代码
-
-```powershell
+mkdir D:\demo
+cd D:\demo
 git clone https://github.com/WL8776/campus-course-selection-system.git
 cd campus-course-selection-system
+dir
 ```
 
-没有 Git 的话，在 GitHub 页面点 **Code → Download ZIP**，解压后进入**直接含有 `server.py` 的那一层目录**（有的解压工具会多套一层同名文件夹，要进到最里面能看到 `server.py` 的那层）。
+**预期：** `dir` 里**直接看到 `server.py`**，以及 `client.py`、`storage.py`、`test_api.py`、`requirements.txt`、`data`、三个 `.bat`。
 
-> 之后所有命令都必须在**这个项目目录**里执行。提示 `Could not open requirements file` 基本都是因为没 `cd` 进来。
+> ⚠️ 判断标准只有一条：`dir` 里能直接看到 `server.py`。
+> 如果你看到的是一个叫 `campus-course-selection-system` 的**文件夹**，说明解压/克隆多套了一层，继续 `cd` 进去，直到能看到 `server.py` 为止。后面所有命令都必须在「能看到 `server.py` 的这一层」执行。
 
----
-
-## 三、安装依赖（推荐用虚拟环境）
-
-### Windows（PowerShell）
-
-在项目目录执行：
+## 第 2 步：创建虚拟环境并安装依赖
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-### macOS / Linux
-
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-```
-
-### 为什么不用 `activate`
-
-激活脚本在部分 Windows 环境会被执行策略拦住（`无法加载文件 ... 禁止运行脚本`）。上面直接用 `.venv\Scripts\python.exe` 的全路径，**不激活也能用**，而且不会影响其它终端。
-
-### 装完必须验证
-
-```powershell
 .\.venv\Scripts\python.exe -c "import fastapi, uvicorn, requests; print('依赖 OK')"
 ```
 
-看到 `依赖 OK` 才继续。报 `ModuleNotFoundError` 说明装错了环境，先看第八节。
+**预期：** 最后一行输出 `依赖 OK`。
 
-### 不想建虚拟环境
+- 第一条无输出即成功；第二条会下载依赖，约 1 分钟。
+- `WARNING: There was an error checking the latest version of pip.` 可忽略。
+- 报 `-r option requires 1 argument`：命令被终端换行截断了，重新粘贴完整一行。
+- 不想用虚拟环境：`python -m pip install -r requirements.txt`，之后把下面所有 `.\.venv\Scripts\python.exe` 换成 `python`。
 
-系统 Python 里已经有依赖时，可以直接：
+## 第 3 步：启动服务端（窗口 1）
 
-```powershell
-python -m pip install -r requirements.txt
-python server.py
-```
-
----
-
-## 四、启动服务端
-
-**新开一个终端**，进入项目目录（就是存放 `server.py`、`.venv` 的那一层，第三节创建虚拟环境时所在的目录）：
+**新开一个 PowerShell 窗口**，保持它一直开着：
 
 ```powershell
-cd <你的项目目录>
+cd D:\demo\campus-course-selection-system
 .\.venv\Scripts\python.exe server.py
 ```
 
-> 不要再 `cd` 进下一层同名文件夹。`.venv` 只建在第三节执行命令的那个目录里，进错目录会提示找不到 `.\.venv\Scripts\python.exe`。
-
-（系统 Python 方案则用 `python server.py`。）
-
-看到下面这几行才算启动成功：
+**预期（最后一行是关键）：**
 
 ```
 INFO:     Waiting for application startup.
@@ -125,169 +88,208 @@ INFO:     Application startup complete.
 INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
 ```
 
-重点看最后一行 `Uvicorn running on ...`。**这个窗口不能关**，关掉服务就停了。
+然后浏览器打开 <http://127.0.0.1:8000/docs>，应看到 Swagger 文档和 **5 个分组**：登录 / 管理员 / 课程查询 / 选课 / 我的。
 
-首次启动会自动创建 `data/` 下的四个 JSON 文件，并写入初始管理员 `admin / admin123`。
+> 这个窗口**不能关**。按 `Ctrl+C` 才是正常停止。
 
-验证服务：
+## 第 4 步：启动客户端并登录管理员（窗口 2）
 
-```powershell
-Invoke-WebRequest http://127.0.0.1:8000/ -UseBasicParsing
-```
-
-或直接用浏览器打开 <http://127.0.0.1:8000/docs>，能看到“登录 / 管理员 / 课程查询 / 选课 / 我的”五个分组就正常。
-
-### 想改代码自动重启
+**再新开一个 PowerShell 窗口**：
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn server:app --reload
-```
-
-必须是 `server:app` 这种“模块:变量”的写法，`--reload` 才能重新导入。演示时用普通的 `python server.py` 就够。
-
----
-
-## 五、启动客户端
-
-**再开一个终端**，同样进入项目目录（与服务端是同一个目录）：
-
-```powershell
-cd <你的项目目录>
+cd D:\demo\campus-course-selection-system
 .\.venv\Scripts\python.exe client.py
 ```
 
-出现下面的菜单就对了：
+按提示依次输入：`1`（登录）→ `admin` → `admin123`
+
+**预期：** `登录成功，欢迎 admin！`，进入 9 项的管理员菜单。
+
+## 第 5 步：建一个学生、一门课，再看课程列表
+
+在客户端里按 `请选择：` 后面的顺序输入：
+
+| 你要输入 | 提示语 | 说明 |
+|---|---|---|
+| `1` | 请选择 | 进入「创建学生」 |
+| `2024001` | 学号/用户名 | 学号 |
+| `1234` | 初始密码 | 至少 4 位 |
+| `4` | 请选择 | 进入「创建课程」 |
+| `cs101` | 课程编号 | **记住大小写，后面要用同一个写法** |
+| `python` | 课程名称 | |
+| `张老师` | 任课教师 | 支持中文 |
+| `3` | 学分 | |
+| `2` | 课程容量 | 小容量便于演示满员 |
+| `1` | 请选择课程状态 | 1=开放选课 |
+| `8` | 请选择 | 查看课程列表 |
+
+**预期：** 出现 `已创建学生：2024001`、`课程创建成功。`，课程表里有一行：
 
 ```
-===== 校园选课系统 =====
-1. 登录
-0. 退出
-请选择：
+cs101 | python | 张老师 | 3.0 | 0/2 | 2 | 开放选课
 ```
 
-### 最小演示流程
+看 `0/2` 和剩余 `2` —— 初始名额正确。
 
-1. 输入 `1` 登录：`admin` / `admin123`
-2. 管理员菜单选 `1` 创建学生：学号 `2024001`，密码 `1234`
-3. 选 `4` 创建课程：编号 `CS101`、名称 `Python`、教师 `张老师`、学分 `3`、容量 `2`，状态选 `1`（开放选课）
-4. 选 `8` 查看课程，确认剩余名额是 2
-5. 选 `9` 退出登录
-6. 主菜单选 `1`，用 `2024001 / 1234` 登录学生
-7. 学生菜单选 `4` 选课，输入 `CS101`
-8. 选 `6` 查看我的课程，能看到 CS101
-9. 选 `5` 退选，再选 `7` 退出登录
-10. 主菜单选 `0` 结束
+## 第 6 步：退出管理员，学生登录并选课
 
----
+继续在客户端里输入：
 
-## 六、停止与重启
+| 你要输入 | 提示语 |
+|---|---|
+| `9` | 请选择（退出登录） |
+| `1` | 请选择（主菜单登录） |
+| `2024001` | 用户名/学号 |
+| `1234` | 密码 |
+| `4` | 请选择（选择课程） |
+| `cs101` | 请输入要选择的课程编号 |
+| `6` | 请选择（查看我的课程） |
 
-- 服务端窗口按 **Ctrl+C** 停止；
-- 重新执行启动命令即可；
-- 重启后之前创建的课程、学生、选课记录都还在（持久化验收就是看这个）。
+**预期：** `已退出登录。` → `登录成功，欢迎 2024001！` → `选课成功` → 表格显示
 
----
+```
+cs101 | python | 张老师 | 3.0 | 1/2 | 1 | 开放选课
+```
 
-## 七、运行测试（可选）
+`1/2`、剩余 `1` —— 名额被扣掉了。
 
-服务端保持运行，**第三个终端**：
+> 课程编号必须和创建时完全一致（`cs101`）。输成 `CS101` 或 `cs001` 会返回 `404 课程不存在`，这是正常的错误提示，不是程序坏了。
+
+## 第 7 步：退选并结束客户端
+
+| 你要输入 | 提示语 |
+|---|---|
+| `5` | 请选择（退选课程） |
+| `cs101` | 请输入要退选的课程编号 |
+| `6` | 请选择（确认我的课程已空） |
+| `1` | 请选择（确认名额已恢复） |
+| `7` | 请选择（退出登录） |
+| `0` | 请选择（结束程序） |
+
+**预期：** `退选成功，课程剩余名额已恢复` → `没有找到课程。` → 课程表回到 `0/2`、剩余 `2` → `已退出登录。` → `再见。`
+
+## 第 8 步：重启服务端，验证数据没丢
+
+1. 到**窗口 1**（服务端）按 `Ctrl+C`，看到 `Application shutdown complete.`
+2. 重新执行 `.\.venv\Scripts\python.exe server.py`，看到 `Uvicorn running` 再次出现
+3. 在**窗口 2** 重新 `client.py`，用 `admin / admin123` 登录，选 `2` 查看学生、`8` 查看课程
+
+**预期：** 学生 `2024001` 还在，课程 `cs101` 还在（`0/2`、剩余 `2`）。**数据在 = 持久化验收通过。**
+
+## 第 9 步：运行自动测试
+
+用**第三个空闲窗口**（服务端保持运行）：
 
 ```powershell
+cd D:\demo\campus-course-selection-system
 .\.venv\Scripts\python.exe test_api.py
 ```
 
-预期最后一行：
+**预期最后一行：**
 
 ```
 共 50 项检查通过
 ```
 
-测试会创建 `stu_test_01` 等临时数据并在结束时删除，可以重复运行。不要和手动演示同时进行，它可能会删除同名的测试课程。
+测试会创建 `stu_test_*` 等临时数据并在结束时自动清理，可重复运行。不要和手动演示同时进行。
 
 ---
 
-## 八、在 PyCharm 里运行
+# 以后每次使用
 
-1. `File → Open` 选择项目目录；
-2. `File → Settings → Project → Python Interpreter`；
-3. 选择 `Add Interpreter → Add Local Interpreter → Existing`，指向：
+**方式一：双击（最省事）**
 
-   ```
-   <项目目录>\.venv\Scripts\python.exe
-   ```
+| 双击 | 作用 |
+|---|---|
+| `启动服务端.bat` | 启动 API，保持窗口不关 |
+| `启动客户端.bat` | 登录并操作 |
+| `运行测试.bat` | 跑 50 项测试（需服务端先启动） |
 
-4. 等右下角索引完成；
-5. 右键 `server.py → Run 'server'`，再新建一个运行配置跑 `client.py`。
+三个脚本会自动优先使用 `.venv`，没有 `.venv` 时回退系统 `python`。
 
-### 提示“Python 解释器无效” / `CreateProcess error=2`
+**方式二：命令行（两个窗口）**
 
-意思是 PyCharm 记住的 `python.exe` 路径不存在了。常见原因：
+```powershell
+cd D:\demo\campus-course-selection-system
+.\.venv\Scripts\python.exe server.py    # 窗口 1，别关
+.\.venv\Scripts\python.exe client.py    # 窗口 2
+```
 
-- 重新下载了项目，`.venv` 不在压缩包里；
-- 把项目文件夹移动或改名了；
-- 手动删过 `.venv`。
+**改代码自动重启：**
 
-处理：删掉解释器列表里那一项，按上面的步骤重新指向 `.venv\Scripts\python.exe`；然后 `File → Invalidate Caches… → Invalidate and Restart`。
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn server:app --reload
+```
 
-**不要在解释器无效时点 PyCharm 的“安装依赖”提示**，它调用的是坏路径，点多少次都是同一个错。先在终端把环境装好。
+必须是 `server:app` 这种「模块:变量」写法，`--reload` 才能重新导入。
 
 ---
 
-## 九、数据存储
+# 常见报错对照
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| `-r option requires 1 argument` | 命令被换行截断 | 重新粘贴完整的一行 |
+| `无法将 .\.venv\Scripts\python.exe 项识别为 ...` / 找不到路径 | 不在项目根目录（多套了一层同名文件夹，或 `.venv` 建在别处） | `cd` 到直接含 `server.py` 与 `.venv` 的那一层 |
+| `ModuleNotFoundError: No module named 'fastapi'` | 用了没装依赖的 Python | 改用 `.\.venv\Scripts\python.exe`，或重新 `pip install` |
+| `[Errno 10048] address already in use` | 8000 端口被占用（常见是旧服务窗口没关） | 先停掉旧服务；要换端口则 `client.py` 的 `BASE_URL` 一起改 |
+| `Could not open requirements file` | 不在项目目录 | 先 `cd` 到项目目录 |
+| `404 课程不存在` | 课程编号拼错 / 大小写不一致 | 用 `8 查看课程列表` 里显示的编号原样输入 |
+| 客户端提示「连接服务端失败」 | 服务端没启动或被关掉 | 先启动服务端并保持窗口 |
+| `401` /「登录已失效」 | 没带 token 或 token 失效（如账号被停用、已退出） | 重新登录；`/docs` 里点 Authorize |
+| `403` | 角色不对（学生调管理接口、管理员选课） | 用对应角色的账号 |
+| `409` 相关提示 | 业务规则拦截（编号重复、满员、重复选课、有选课记录不能删） | 按提示调整，属于正常校验 |
+| 启动提示 `xxx 不是合法 JSON` | 数据文件损坏 | 已自动备份为 `data/*.bad-*` 并重建 |
+
+---
+
+# 数据存储
 
 ```
-data/users.json         用户（含初始管理员）
+data/users.json         用户（含初始管理员 admin / admin123）
 data/courses.json       课程
 data/enrollments.json   选课记录
 data/tokens.json        登录 Token
 ```
 
-- 删掉这些文件再启动服务端，会恢复成只有 `admin / admin123` 的初始状态；
-- 数据文件损坏时服务端会把它备份成 `*.bad-时间戳` 并返回 503，不会静默覆盖；
-- 可用环境变量换目录：
+- 删掉这些文件再启动，恢复成只有 `admin / admin123` 的初始状态
+- 文件损坏时自动备份为 `*.bad-时间戳`，不会静默覆盖
+- 换数据目录：`$env:DATA_DIR = "D:\course-data"` 后再启动服务端
 
-  ```powershell
-  $env:DATA_DIR = "D:\course-data"
-  .\.venv\Scripts\python.exe server.py
-  ```
+# 在 PyCharm 里运行
 
----
+1. `File → Open` 选择项目目录
+2. `Settings → Project → Python Interpreter → Add Interpreter → Existing`，指向 `<项目目录>\.venv\Scripts\python.exe`
+3. 右键 `server.py → Run`，再新建一个配置跑 `client.py`
 
-## 十、常见报错对照
+若提示「Python 解释器无效 / `CreateProcess error=2`」，说明记录的 `python.exe` 路径已不存在：删掉该解释器条目，按上面重新指定，再 `File → Invalidate Caches… → Invalidate and Restart`。**不要**在解释器无效时点 PyCharm 的「安装依赖」提示。
 
-| 报错 | 原因 | 处理 |
+# 主要接口
+
+| 方法 | 路径 | 说明 |
 |---|---|---|
-| `Could not open requirements file` | 不在项目目录 | 先 `cd` 到项目目录 |
-| `ModuleNotFoundError: No module named 'fastapi'` | 用了没装依赖的解释器 | 换 `.venv` 里的 python，或重新 `pip install` |
-| `Cannot run program ... python.exe ... CreateProcess error=2` | PyCharm 记的解释器路径不存在 | 重选解释器，见第八节 |
-| `无法将 .\.venv\Scripts\python.exe 项识别为 ...` / 找不到该路径 | 当前终端不在项目根目录（常见是多套了一层同名文件夹，或 .venv 建在别处） | `cd` 到直接含 `server.py` 与 `.venv` 的那一层再执行 |
-| `[Errno 10048] address already in use` | 8000 已被占用（常见是上一个窗口没关） | 先停掉旧服务；确实要换端口时，`client.py` 里的 `BASE_URL` 也要一起改 |
-| `Can't open file ... server.p` | 文件名打错 | 写全 `server.py` |
-| `UnicodeDecodeError: 'gbk' codec can't decode` | 旧版 `requirements.txt` 带中文注释 | `git pull` 或重新下载，最新版是纯 ASCII |
-| 客户端提示“连接服务端失败” | 服务端没启动 | 先启动服务端并保持窗口 |
-| `401` / “登录已失效” | 没带 token 或 token 失效 | 重新登录；`/docs` 里点 Authorize |
-| `403` | 身份不对（学生调管理接口、管理员选课） | 用对应角色的账号 |
-| 启动时提示 `xxx 不是合法 JSON` | 数据文件损坏 | 已自动备份重建，查看 `data/*.bad-*` |
+| POST | `/auth/login` | 登录，返回 token |
+| POST | `/auth/logout` | 退出登录 |
+| POST | `/admin/students` | 创建学生 |
+| GET | `/admin/students` | 学生列表 |
+| PATCH | `/admin/students/{id}/active?active=true` | 启用/停用学生 |
+| DELETE | `/admin/students/{id}` | 删除学生（需无选课记录） |
+| POST | `/admin/courses` | 创建课程 |
+| PUT | `/admin/courses/{id}` | 修改课程 |
+| DELETE | `/admin/courses/{id}` | 删除课程（需无选课记录） |
+| GET | `/admin/courses/{id}/students` | 课程选课名单 |
+| GET | `/courses?keyword=` | 课程列表 / 搜索 |
+| GET | `/courses/{id}` | 课程详情（含剩余名额） |
+| POST | `/courses/{id}/enroll` | 选课 |
+| DELETE | `/courses/{id}/enroll` | 退选 |
+| GET | `/me/courses` | 我的已选课程 |
 
----
+除登录外，所有接口都需要请求头 `Authorization: Bearer <token>`。
 
-## 十一、快速自检清单
+# 说明与局限
 
-按顺序执行，全部通过就说明环境没问题：
+本项目是课程设计：JSON 文件存储、密码明文、Token 无有效期，适合本地演示和学习，不适合直接用于生产环境。并发只在单进程内做了保护，开多个 worker 前需要换成数据库。
 
-1. `python -V` → 3.9 以上
-2. `.\.venv\Scripts\python.exe -c "import fastapi, uvicorn, requests"` → 无报错
-3. `.\.venv\Scripts\python.exe server.py` → 出现 `Uvicorn running`
-4. 浏览器打开 `/docs` → 五个分组可见
-5. 客户端用 `admin / admin123` 登录 → 进入管理员菜单
-6. `.\.venv\Scripts\python.exe test_api.py` → 50 项通过
-
----
-
-## 说明与局限
-
-本项目是课程设计：JSON 文件存储、Token 无有效期、密码明文保存，适合本地演示和学习，不适合直接用于生产环境。并发只在单进程内做了保护，开多个 worker 前需要换成数据库。
-
-## License
+# License
 
 [MIT](LICENSE)
