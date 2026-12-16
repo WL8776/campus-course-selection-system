@@ -56,15 +56,21 @@ dir
 > ⚠️ 判断标准只有一条：`dir` 里能直接看到 `server.py`。
 > 如果你看到的是一个叫 `campus-course-selection-system` 的**文件夹**，说明解压/克隆多套了一层，继续 `cd` 进去，直到能看到 `server.py` 为止。后面所有命令都必须在「能看到 `server.py` 的这一层」执行。
 
-### 第 2 步：创建虚拟环境并安装依赖
+### 第 2 步：进入项目目录，创建虚拟环境并安装依赖
 
 ```powershell
+cd D:\demo\campus-course-selection-system
+dir server.py
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -c "import fastapi, uvicorn, requests; print('依赖 OK')"
 ```
 
-预期：最后一行输出 `依赖 OK`。
+预期：`dir server.py` 能列出一个 `server.py` 文件（如果提示找不到，先回到第 1 步确认自己站在哪一层）；最后一行输出 `依赖 OK`。
+
+> 所有命令都依赖当前目录。如果你把项目放在别的位置，把这里的 `cd` 路径换成你自己的项目目录；
+> 不要在没看到 `server.py` 的目录里执行后面的命令，否则 `pip` 会报
+> `Could not open requirements file: 'requirements.txt'`。
 
 - 第一条无输出即成功；第二条会下载依赖，约 1 分钟。
 - `WARNING: There was an error checking the latest version of pip.` 可忽略。
@@ -207,15 +213,24 @@ cd D:\demo\campus-course-selection-system
 
 ### 方式二：命令行（两个窗口）
 
+窗口 1（服务端，别关）：
+
 ```powershell
 cd D:\demo\campus-course-selection-system
-.\.venv\Scripts\python.exe server.py    # 窗口 1，别关
-.\.venv\Scripts\python.exe client.py    # 窗口 2
+.\.venv\Scripts\python.exe server.py
+```
+
+窗口 2（客户端）：
+
+```powershell
+cd D:\demo\campus-course-selection-system
+.\.venv\Scripts\python.exe client.py
 ```
 
 ### 改代码自动重启
 
 ```powershell
+cd D:\demo\campus-course-selection-system
 .\.venv\Scripts\python.exe -m uvicorn server:app --reload
 ```
 
@@ -257,6 +272,7 @@ data/tokens.json        登录 Token
 本地执行：
 
 ```powershell
+cd D:\demo\campus-course-selection-system
 .\.venv\Scripts\python.exe -m pip install ruff mypy
 .\.venv\Scripts\ruff.exe check .
 .\.venv\Scripts\python.exe -m mypy .
@@ -299,7 +315,7 @@ data/tokens.json        登录 Token
 | DELETE | `/courses/{id}/enroll`                    | 退选                     |
 | GET    | `/me/courses`                             | 我的已选课程             |
 
-除登录外，所有接口都需要请求头 `Authorization: Bearer <token>`。
+公开接口：`GET /`、`POST /auth/login`、`GET /courses`、`GET /courses/{id}`；其余接口都需要请求头 `Authorization: Bearer <token>`，其中选课、退选和「我的课程」还要求是学生身份。
 
 ## 说明与局限
 
